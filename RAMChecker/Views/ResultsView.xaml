@@ -78,42 +78,92 @@
                            Visibility="{Binding HasNoHistory, Converter={StaticResource BoolToVisibility}}" />
                 <ListBox ItemsSource="{Binding History}" SelectedItem="{Binding SelectedResult}" Background="Transparent" Padding="0,0,16,0"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Margin" Value="0,0,0,7" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                          SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Setter Property="FocusVisualStyle">
+                                <Setter.Value>
+                                    <Style TargetType="Control">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Control">
+                                                    <Rectangle Margin="5" RadiusX="5" RadiusY="5" StrokeThickness="1" StrokeDashArray="2 2"
+                                                               Stroke="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Grid Margin="3,7">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition/>
-                                </Grid.ColumnDefinitions>
-                                <Canvas Width="24" Height="24" VerticalAlignment="Top" Margin="0,0,10,0">
-                                    <Path x:Name="ResultIcon" Stroke="#FFD481" StrokeThickness="2"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                          Data="M12,3 L22,20 H2 Z M12,9 V13 M12,16 V17"/>
-                                </Canvas>
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{ui:UiText StatusText}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding StartedText}" Opacity="0.85" Margin="0,2,0,0" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{ui:UiText Mode}" FontWeight="SemiBold" Margin="0,8,0,4" TextWrapping="Wrap"/>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Margin="0,0,16,0">
-                                            <TextBlock Text="{DynamicResource UiDuration}" FontSize="12" Opacity="0.85"/>
-                                            <TextBlock Text="{Binding DurationText}" Typography.NumeralAlignment="Tabular"/>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{DynamicResource UiSize}" FontSize="12" Opacity="0.85"/>
-                                            <TextBlock Text="{ui:UiText MemoryText}"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </StackPanel>
-                            </Grid>
+                            <Border x:Name="HistoryCard" CornerRadius="9" BorderThickness="1"
+                                    Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
+                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                                <Border CornerRadius="8,0,0,8" BorderThickness="3,0,0,0" Padding="10,9,11,9"
+                                        BorderBrush="{Binding Stroke, ElementName=ResultIcon}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Grid Width="28" Height="28" VerticalAlignment="Center" Margin="0,0,9,0">
+                                                <Border Background="{Binding Stroke, ElementName=ResultIcon}" Opacity="0.14" CornerRadius="7" />
+                                                <Viewbox Width="17" Height="17">
+                                                    <Canvas Width="24" Height="24">
+                                                        <Path x:Name="ResultIcon" Stroke="#FFD481" StrokeThickness="2.5"
+                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                              Data="M12,3 L22,20 H2 Z M12,9 V13 M12,16 V17" />
+                                                    </Canvas>
+                                                </Viewbox>
+                                            </Grid>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{ui:UiText StatusText}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding StartedText}" Style="{StaticResource Caption}" FontSize="12" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <Border Margin="0,8,0,7" Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,12,0">
+                                                <TextBlock Text="{DynamicResource UiMode}" Style="{StaticResource Caption}" FontSize="12" />
+                                                <TextBlock Text="{ui:UiText Mode}" FontSize="13" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                                <TextBlock Text="{DynamicResource UiDuration}" Style="{StaticResource Caption}" FontSize="12" />
+                                                <TextBlock Text="{Binding DurationText}" FontSize="13" Typography.NumeralAlignment="Tabular" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="{DynamicResource UiSize}" Style="{StaticResource Caption}" FontSize="12" />
+                                                <TextBlock Text="{ui:UiText MemoryText}" FontSize="13" Typography.NumeralAlignment="Tabular" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </Border>
                             <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                    <Setter TargetName="HistoryCard" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                    <Setter TargetName="HistoryCard" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+                                    <Setter TargetName="HistoryCard" Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding Status}" Value="Stopped">
                                     <Setter TargetName="ResultIcon" Property="Data" Value="M8,2 H16 L22,8 V16 L16,22 H8 L2,16 V8 Z M8,12 H16"/>
-                                    <Setter TargetName="ResultIcon" Property="Stroke" Value="#FFD481"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Status}" Value="Running">
                                     <Setter TargetName="ResultIcon" Property="Data" Value="M7,3 L21,12 L7,21 Z"/>

@@ -1,0 +1,204 @@
+<div id="ram-history-variants" class="viz-carousel viz-dotted-background" aria-label="Варианты оформления истории тестирования" data-previous-label="Предыдущий вариант" data-next-label="Следующий вариант">
+  <section class="ram-stage" data-variant="Карточки с акцентом" aria-label="Карточки с акцентом">
+    <div class="ram-history ram-cards" aria-label="Карточки с акцентом">
+      <article class="ram-card ram-stopped">
+        <div class="ram-card-head">
+          <span class="ram-icon"><i data-lucide="circle-minus" aria-hidden="true"></i></span>
+          <div><h3>Проверка остановлена</h3><time datetime="2026-11-26T22:39">26 ноября 2026, 22:39</time></div>
+        </div>
+        <dl class="ram-specs">
+          <div><dt>Режим</dt><dd>Циклический</dd></div>
+          <div><dt>Длительность</dt><dd>00:00:17</dd></div>
+          <div><dt>Объём</dt><dd>512 МБ</dd></div>
+        </dl>
+      </article>
+      <article class="ram-card ram-passed">
+        <div class="ram-card-head">
+          <span class="ram-icon"><i data-lucide="check" aria-hidden="true"></i></span>
+          <div><h3>Ошибок не обнаружено</h3><time datetime="2026-11-26T22:39">26 ноября 2026, 22:39</time></div>
+        </div>
+        <dl class="ram-specs">
+          <div><dt>Режим</dt><dd>Быстрый</dd></div>
+          <div><dt>Длительность</dt><dd>00:00:01</dd></div>
+          <div><dt>Объём</dt><dd>512 МБ</dd></div>
+        </dl>
+      </article>
+    </div>
+  </section>
+  <section class="ram-stage" data-variant="Хронология" aria-label="Хронология" hidden>
+    <div class="ram-history ram-timeline" aria-label="Хронология">
+      <h3 class="ram-day"><time datetime="2026-11-26">26 ноября 2026</time></h3>
+      <ol class="ram-events">
+        <li class="ram-event ram-stopped">
+          <span class="ram-icon"><i data-lucide="circle-minus" aria-hidden="true"></i></span>
+          <div class="ram-event-head"><h3>Проверка остановлена</h3><time datetime="2026-11-26T22:39">22:39</time></div>
+          <div class="ram-event-mode">Циклический</div>
+          <div class="ram-inline tabular-nums">
+            <span><i data-lucide="timer" aria-hidden="true"></i><span class="ram-sr-only">Длительность </span>00:00:17</span>
+            <span><i data-lucide="memory-stick" aria-hidden="true"></i><span class="ram-sr-only">Объём </span>512 МБ</span>
+          </div>
+        </li>
+        <li class="ram-event ram-passed">
+          <span class="ram-icon"><i data-lucide="check" aria-hidden="true"></i></span>
+          <div class="ram-event-head"><h3>Ошибок не обнаружено</h3><time datetime="2026-11-26T22:39">22:39</time></div>
+          <div class="ram-event-mode">Быстрый</div>
+          <div class="ram-inline tabular-nums">
+            <span><i data-lucide="timer" aria-hidden="true"></i><span class="ram-sr-only">Длительность </span>00:00:01</span>
+            <span><i data-lucide="memory-stick" aria-hidden="true"></i><span class="ram-sr-only">Объём </span>512 МБ</span>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+  <section class="ram-stage" data-variant="Режим на первом месте" aria-label="Режим на первом месте" hidden>
+    <div class="ram-history ram-ledger" aria-label="Режим на первом месте">
+      <article class="ram-entry ram-stopped">
+        <div class="ram-entry-head"><h3>Циклический</h3><time datetime="2026-11-26T22:39">26 ноября 2026, 22:39</time></div>
+        <p class="ram-status"><i data-lucide="circle-minus" aria-hidden="true"></i>Проверка остановлена</p>
+        <dl class="ram-entry-specs"><div><dt>Длительность</dt><dd>00:00:17</dd></div><div><dt>Объём</dt><dd>512 МБ</dd></div></dl>
+      </article>
+      <article class="ram-entry ram-passed">
+        <div class="ram-entry-head"><h3>Быстрый</h3><time datetime="2026-11-26T22:39">26 ноября 2026, 22:39</time></div>
+        <p class="ram-status"><i data-lucide="check" aria-hidden="true"></i>Ошибок не обнаружено</p>
+        <dl class="ram-entry-specs"><div><dt>Длительность</dt><dd>00:00:01</dd></div><div><dt>Объём</dt><dd>512 МБ</dd></div></dl>
+      </article>
+    </div>
+  </section>
+</div>
+
+<style>
+  #ram-history-variants .ram-stage:not([hidden]) {
+    min-height: 305px;
+    box-sizing: border-box;
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    padding: 15px 10px;
+  }
+  #ram-history-variants .ram-history {
+    color-scheme: dark;
+    --ram-panel: #24242d;
+    --ram-surface: #30303a;
+    --ram-line: #41414c;
+    --ram-text: #f5f3f6;
+    --ram-muted: #c1bdc8;
+    width: min(100%, 316px);
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid var(--ram-line);
+    border-radius: 13px;
+    background: linear-gradient(160deg, #272832, #302526);
+    color: var(--ram-text);
+    font: 14px/1.35 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  #ram-history-variants .ram-history h3 { margin: 0; font: inherit; font-weight: 600; }
+  #ram-history-variants .ram-history dl,
+  #ram-history-variants .ram-history dd,
+  #ram-history-variants .ram-history p { margin: 0; }
+  #ram-history-variants .ram-history time,
+  #ram-history-variants .ram-history dt { color: var(--ram-muted); font-size: 12px; }
+  #ram-history-variants .ram-history time,
+  #ram-history-variants .ram-history dd,
+  #ram-history-variants .ram-inline { font-variant-numeric: tabular-nums; }
+  #ram-history-variants .ram-history svg { width: 16px; height: 16px; flex: none; }
+  #ram-history-variants .ram-sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  #ram-history-variants .ram-stopped { --ram-status: #ffd17c; }
+  #ram-history-variants .ram-passed { --ram-status: #94e6c2; }
+  #ram-history-variants .ram-icon {
+    display: grid;
+    place-items: center;
+    color: var(--ram-status);
+    background: color-mix(in srgb, var(--ram-status) 12%, var(--ram-panel));
+  }
+  #ram-history-variants .ram-cards { display: grid; gap: var(--ram-gap, 8px); }
+  #ram-history-variants .ram-card {
+    padding: 10px 11px;
+    background: var(--ram-surface);
+    border: 1px solid var(--ram-line);
+    border-inline-start: 3px solid var(--ram-status);
+    border-radius: var(--ram-radius, 9px);
+  }
+  #ram-history-variants .ram-card-head { display: flex; align-items: center; gap: 9px; }
+  #ram-history-variants .ram-card-head .ram-icon { width: 29px; height: 29px; border-radius: 7px; flex: none; }
+  #ram-history-variants .ram-specs {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr auto;
+    gap: 6px;
+    border-top: 1px solid var(--ram-line);
+    padding-top: 7px;
+  }
+  #ram-history-variants .ram-history .ram-specs { margin-top: 8px; }
+  #ram-history-variants .ram-specs dd { font-size: 13px; }
+
+  #ram-history-variants .ram-timeline { padding: 14px; }
+  #ram-history-variants .ram-timeline .ram-day { padding-bottom: 12px; border-bottom: 1px solid var(--ram-line); }
+  #ram-history-variants .ram-day time { color: var(--ram-text); font-size: 13px; }
+  #ram-history-variants .ram-events { list-style: none; padding: 0; margin: 14px 0 0; position: relative; }
+  #ram-history-variants .ram-events::before {
+    content: ""; position: absolute; inset: 13px auto 56px 12px; width: 1px; background: var(--ram-line);
+  }
+  #ram-history-variants .ram-timeline.ram-hide-rail .ram-events::before { display: none; }
+  #ram-history-variants .ram-event { position: relative; padding-left: 34px; }
+  #ram-history-variants .ram-event + .ram-event { margin-top: var(--ram-gap, 17px); }
+  #ram-history-variants .ram-event .ram-icon {
+    position: absolute; inset: 0 auto auto 0; width: 25px; height: 25px; border-radius: 50%;
+  }
+  #ram-history-variants .ram-event-head { display: flex; align-items: baseline; justify-content: space-between; gap: 3px 10px; flex-wrap: wrap; }
+  #ram-history-variants .ram-event-mode { color: var(--ram-muted); font-size: 13px; margin-top: 3px; }
+  #ram-history-variants .ram-inline { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 6px; font-size: 13px; }
+  #ram-history-variants .ram-inline > span { display: inline-flex; align-items: center; gap: 5px; }
+  #ram-history-variants .ram-inline svg { color: var(--ram-muted); width: 14px; height: 14px; }
+
+  #ram-history-variants .ram-ledger { padding: 0 12px; }
+  #ram-history-variants .ram-entry { padding-block: var(--ram-gap, 12px); }
+  #ram-history-variants .ram-entry + .ram-entry { border-top: 1px solid var(--ram-line); }
+  #ram-history-variants .ram-entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
+  #ram-history-variants .ram-entry-head h3 { font-size: 15px; }
+  #ram-history-variants .ram-ledger .ram-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 6px 0 8px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    color: var(--ram-status);
+    background: color-mix(in srgb, var(--ram-status) 10%, var(--ram-panel));
+    font-size: 12px;
+  }
+  #ram-history-variants .ram-ledger .ram-status svg { width: 13px; height: 13px; }
+  #ram-history-variants .ram-entry-specs { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  #ram-history-variants .ram-entry-specs > div { display: flex; align-items: baseline; gap: 5px; }
+  #ram-history-variants .ram-entry-specs dd { font-size: 13px; }
+</style>
+
+<script>
+  (() => {
+    if (!globalThis.Tweak) return;
+    const root = document.getElementById('ram-history-variants');
+    const cards = root.querySelector('.ram-cards');
+    const timeline = root.querySelector('.ram-timeline');
+    const ledger = root.querySelector('.ram-ledger');
+
+    const cardStyle = { radius: 9, gap: 8 };
+    const cardTweak = new Tweak({ container: cards, onChange: () => {
+      cards.style.setProperty('--ram-radius', `${cardStyle.radius}px`);
+      cards.style.setProperty('--ram-gap', `${cardStyle.gap}px`);
+    } });
+    cardTweak.addSlider(cardStyle, 'radius', { label: 'Скругление', min: 0, max: 18, unit: 'px' });
+    cardTweak.addSlider(cardStyle, 'gap', { label: 'Расстояние между карточками', min: 4, max: 18, unit: 'px' });
+
+    const timelineStyle = { rail: true };
+    const timelineTweak = new Tweak({ container: timeline, onChange: () => {
+      timeline.classList.toggle('ram-hide-rail', !timelineStyle.rail);
+    } });
+    timelineTweak.addToggle(timelineStyle, 'rail', { label: 'Линия времени' });
+
+    const ledgerStyle = { gap: 12 };
+    const ledgerTweak = new Tweak({ container: ledger, onChange: () => {
+      ledger.style.setProperty('--ram-gap', `${ledgerStyle.gap}px`);
+    } });
+    ledgerTweak.addSlider(ledgerStyle, 'gap', { label: 'Вертикальные отступы', min: 7, max: 18, unit: 'px' });
+  })();
+</script>
