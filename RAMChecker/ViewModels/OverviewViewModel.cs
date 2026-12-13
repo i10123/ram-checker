@@ -14,37 +14,37 @@ public record BarItem(string Name, string Value, double RelativeSpeed);
 
 public class OverviewViewModel : ObservableObject
 {
-    private const double ChartLeft = 58, ChartRight = 600, ChartTop = 34, ChartBottom = 136;
-    private readonly MainViewModel main;
-    private readonly Queue<double> loadSamples = new();
-    public PointCollection CommitPoints { get; private set; } = [];
-    public PointCollection CommitArea { get; private set; } = [];
-    private readonly Queue<double> commits = new();
-    private string wheaErrors = "…";
+    private const double ChartLeft = 58, ChartRight = 600, ChartTop = 34, ChartBottom = 136; // Границы графика
+    private readonly MainViewModel main; // Главная модель окна
+    private readonly Queue<double> loadSamples = new(); // Замеры загрузки ОЗУ
+    public PointCollection CommitPoints { get; private set; } = []; // Точки линии commit
+    public PointCollection CommitArea { get; private set; } = []; // Точки заливки графика commit
+    private readonly Queue<double> commits = new(); // Замеры загрузки commit
+    private string wheaErrors = "…"; // Ошибки памяти из журнала Windows
 
-    public ObservableCollection<ModuleMemoryModel> ModulesMemory { get; } = [];
-    public MemorySnapshot? Memory { get; private set; }
-    public PointCollection UsagePoints { get; private set; } = [];
-    public PointCollection UsageArea { get; private set; } = [];
-    public List<BarItem> BenchmarkBars { get; private set; } = [];
-    public string BenchmarkText { get; private set; } = "Замер ещё не выполнялся";
-    public bool BenchmarkRunning { get; private set; }
-    public string SpdStatus { get; private set; } = "";
-    public bool NeedsAdministrator { get; } = !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
-    public RelayCommand BenchmarkCommand { get; }
-    public RelayCommand AdministratorCommand { get; }
+    public ObservableCollection<ModuleMemoryModel> ModulesMemory { get; } = []; // Список модулей памяти
+    public MemorySnapshot? Memory { get; private set; } // Последний снимок памяти
+    public PointCollection UsagePoints { get; private set; } = []; // Точки линии загрузки ОЗУ
+    public PointCollection UsageArea { get; private set; } = []; // Точки заливки графика ОЗУ
+    public List<BarItem> BenchmarkBars { get; private set; } = []; // Полоски результатов замера скорости
+    public string BenchmarkText { get; private set; } = "Замер ещё не выполнялся"; // Текст состояния или результата замера
+    public bool BenchmarkRunning { get; private set; } // Признак активного замера скорости
+    public string SpdStatus { get; private set; } = ""; // Сообщение о чтении SPD
+    public bool NeedsAdministrator { get; } = !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); // Нужен ли запуск от администратора
+    public RelayCommand BenchmarkCommand { get; } // Команда замера скорости
+    public RelayCommand AdministratorCommand { get; } // Команда перезапуска от администратора
 
-    public string TotalText => Memory is null ? "—" : MemorySnapshot.Format(Memory.Total);
-    public string UsedText => Memory is null ? "—" : $"{MemorySnapshot.Format(Memory.Used)} · {Memory.LoadPercent:0}%";
-    public string LoadText => Memory is null ? "—" : $"{Memory.LoadPercent:0}%";
-    public string CommitText => Memory is { Committed: ulong committedBytes, CommitLimit: ulong commitLimitBytes } ? $"{MemorySnapshot.Format(committedBytes)} из {MemorySnapshot.Format(commitLimitBytes)}" : "—";
-    public string CommitPercentText => Memory is { Committed: ulong committedBytes, CommitLimit: > 0 } ? $"{100d * committedBytes / Memory.CommitLimit.Value:0}%" : "—";
-    public GridLength CommitUsed => new(Memory?.Committed ?? 0, GridUnitType.Star);
-    public GridLength CommitFree => new(Memory?.RemainingCommit ?? 1, GridUnitType.Star);
-    public List<KeyValuePair<string, string>> MemoryRows { get; private set; } = [];
-    public string AvailableText => Memory is null ? "—" : MemorySnapshot.Format(Memory.Available);
-    public bool Loading { get; private set; } = true;
-    public string ModulesText => Loading ? "…" : $"{ModulesMemory.Count} шт. · {ModulesMemory.FirstOrDefault()?.RAM_type ?? "—"}";
+    public string TotalText => Memory is null ? "—" : MemorySnapshot.Format(Memory.Total); // Общий объём ОЗУ
+    public string UsedText => Memory is null ? "—" : $"{MemorySnapshot.Format(Memory.Used)} · {Memory.LoadPercent:0}%"; // Занятый объём и процент загрузки ОЗУ
+    public string LoadText => Memory is null ? "—" : $"{Memory.LoadPercent:0}%"; // Процент загрузки ОЗУ
+    public string CommitText => Memory is { Committed: ulong committedBytes, CommitLimit: ulong commitLimitBytes } ? $"{MemorySnapshot.Format(committedBytes)} из {MemorySnapshot.Format(commitLimitBytes)}" : "—"; // Текущий объём commit и его лимит
+    public string CommitPercentText => Memory is { Committed: ulong committedBytes, CommitLimit: > 0 } ? $"{100d * committedBytes / Memory.CommitLimit.Value:0}%" : "—"; // Процент использованного лимита commit
+    public GridLength CommitUsed => new(Memory?.Committed ?? 0, GridUnitType.Star); // Ширина занятой части полосы commit
+    public GridLength CommitFree => new(Memory?.RemainingCommit ?? 1, GridUnitType.Star); // Ширина свободной части полосы commit
+    public List<KeyValuePair<string, string>> MemoryRows { get; private set; } = []; // Строки таблицы показателей памяти
+    public string AvailableText => Memory is null ? "—" : MemorySnapshot.Format(Memory.Available); // Доступный объём ОЗУ
+    public bool Loading { get; private set; } = true; // Признак загрузки сведений о модулях
+    public string ModulesText => Loading ? "…" : $"{ModulesMemory.Count} шт. · {ModulesMemory.FirstOrDefault()?.RAM_type ?? "—"}"; // Количество модулей и тип первого
 
     public OverviewViewModel(MainViewModel main)
     {
@@ -65,15 +65,28 @@ public class OverviewViewModel : ObservableObject
         }
     }
 
-    // Строки паспорта выбранного модуля для таблицы «характеристика — значение».
-    public List<KeyValuePair<string, string>> ModuleRows => SelectedModule is not { } module ? [] :
-    [
-        new("Производитель", module.RAM_maker), new("Модель", module.RAM_partNumber), new("Серийный номер", module.RAM_serialNumber),
-        new("Тип", $"{module.RAM_type} {module.RAM_formFactor}"), new("Объём", $"{module.Size_GB} ГБ"), new("Слот", module.RAM_slot),
-        new("Настроенная скорость (SMBIOS)", module.RAM_speed),
-        new("Тайминги JEDEC CL-tRCD-tRP-tRAS", module.RAM_timings), new("tRC JEDEC", module.RAM_tRC),
-        new("Напряжение по данным BIOS (SMBIOS)", module.RAM_voltage)
-    ];
+    public List<KeyValuePair<string, string>> ModuleRows
+    {
+        get
+        {
+            if (SelectedModule is not { } module)
+                return [];
+
+            List<KeyValuePair<string, string>> rows =
+            [
+                new("Производитель", module.RAM_maker), new("Модель", module.RAM_partNumber), new("Серийный номер", module.RAM_serialNumber),
+                new("Тип", $"{module.RAM_type} {module.RAM_formFactor}"), new("Объём", $"{module.Size_GB} ГБ"), new("Слот", module.RAM_slot),
+                new("Настроенная скорость", module.RAM_speed)
+            ];
+            if (module.RAM_timings != ModuleMemoryModel.NoData)
+            {
+                rows.Add(new("Тайминги: CL, tRCD, tRP, tRAS", module.RAM_timings));
+                rows.Add(new("tRC", module.RAM_tRC));
+            }
+            rows.Add(new("Напряжение", module.RAM_voltage));
+            return rows;
+        }
+    }
 
     public async Task LoadModulesAsync()
     {
@@ -92,32 +105,43 @@ public class OverviewViewModel : ObservableObject
         await ReadWheaAsync();
     }
 
+    // Читает SPD — паспортные данные планок памяти
     private void ReadSpd(List<ModuleMemoryModel> modules)
     {
         try
         {
             using var sensorBus = new SpdReader();
             var spdInfos = sensorBus.ReadAll();
-            var pairs = SpdMatcher.Match(modules, spdInfos, out string matchMethod);
-            SpdStatus = spdInfos.Count == 0 ? "Паспорт SPD DDR4 или DDR5 не найден на шине SMBus."
-                : pairs.Count == 0 ? $"Паспорт SPD прочитан у {spdInfos.Count} из {modules.Count} модулей, но его нельзя однозначно отнести к слотам."
-                : pairs.Count < modules.Count ? $"Паспорт SPD найден у {pairs.Count} из {modules.Count} модулей."
-                : matchMethod.Contains("предположительно") ? "Планки одинакового объёма: тайминги отнесены к слотам предположительно."
-                : "";
-            foreach (var (module, info) in pairs)
+            // Тайминги показываем только при уникальном совпадении серийного номера.
+            var modulesBySerial = modules.ToLookup(module => module.RAM_serialNumber.Trim(), StringComparer.OrdinalIgnoreCase);
+            var spdBySerial = spdInfos
+                .Where(info => info.SerialNumber is not ("" or "00000000" or "FFFFFFFF"))
+                .ToLookup(info => info.SerialNumber, StringComparer.OrdinalIgnoreCase);
+            int matchedCount = 0;
+            foreach (var group in modulesBySerial)
             {
+                var matchingSpd = spdBySerial[group.Key];
+                if (group.Count() != 1 || matchingSpd.Count() != 1)
+                    continue;
+
+                var module = group.Single();
+                var info = matchingSpd.Single();
                 module.RAM_timings = $"{info.CasLatency}-{info.RasToCasDelay}-{info.RowPrecharge}-{info.RowActiveTime}";
                 module.RAM_tRC = info.RowCycleTime.ToString();
+                matchedCount++;
             }
+            SpdStatus = spdInfos.Count == 0 ? "Паспорт SPD DDR4 или DDR5 не найден на шине SMBus."
+                : matchedCount == 0 ? "Тайминги SPD не сопоставлены с планками по серийным номерам."
+                : matchedCount < modules.Count ? $"Паспорт SPD найден у {matchedCount} из {modules.Count} модулей."
+                : "";
         }
         catch (DllNotFoundException) { SpdStatus = "Для таймингов установите драйвер PawnIO."; }
         catch (Exception ex) { SpdStatus = "Шина SMBus недоступна: " + ex.Message; }
     }
 
-    // Исправленные ошибки, которые сам процессор нашёл во всей памяти, а не только в буфере проверки.
-    // Windows записывает их в журнал System от источника WHEA-Logger с кодом 47 (ошибка памяти).
     public async Task ReadWheaAsync() => wheaErrors = await Task.Run(ReadWhea);
 
+    // Читает журнал Windows и возвращает кол-во событий и время самого свежего события
     private static string ReadWhea()
     {
         try
@@ -137,6 +161,7 @@ public class OverviewViewModel : ObservableObject
         catch (Exception) { return ModuleMemoryModel.NoData; }
     }
 
+    // Считывает текущее состояние памяти и обновляет показатели и графики
     public void Tick()
     {
         try
@@ -160,7 +185,7 @@ public class OverviewViewModel : ObservableObject
         NotifyChanged(nameof(TotalText), nameof(UsedText), nameof(AvailableText), nameof(LoadText), nameof(CommitText), nameof(CommitPercentText), nameof(CommitUsed), nameof(CommitFree));
     }
 
-    // График последних 60 измерений
+    // Строит линии и заливку графиков загрузки RAM и commit по накопленным замерам
     public void UpdateChart()
     {
         if (loadSamples.Count == 0)

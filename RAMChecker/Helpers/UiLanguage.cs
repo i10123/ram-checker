@@ -1,21 +1,19 @@
 using System.ComponentModel;
 using System.Globalization;
-using System.Windows;
 using System.Windows.Data;
 using System.Windows.Markup;
 
 namespace RAMChecker.Helpers;
 
-// Translate presentation values at the binding boundary so saved Russian history remains readable in either language.
 public class UiLanguage : INotifyPropertyChanged
 {
     public static UiLanguage Current { get; } = new();
-    public bool English { get; private set; }
+    public bool Russian { get; private set; } = true;
     public event PropertyChangedEventHandler? PropertyChanged;
-    public void Set(bool english)
+    public void Set(bool russian)
     {
-        English = english;
-        PropertyChanged?.Invoke(this, new(nameof(English)));
+        Russian = russian;
+        PropertyChanged?.Invoke(this, new(nameof(Russian)));
     }
     private static readonly Dictionary<string, string> Labels = new()
     {
@@ -26,11 +24,9 @@ public class UiLanguage : INotifyPropertyChanged
         ["Тип"] = "Type",
         ["Объём"] = "Capacity",
         ["Слот"] = "Slot",
-        ["Настроенная скорость (SMBIOS)"] = "Configured speed (SMBIOS)",
-        ["Тайминги CL-tRCD-tRP-tRAS"] = "Timings CL-tRCD-tRP-tRAS",
-        ["Тайминги JEDEC CL-tRCD-tRP-tRAS"] = "JEDEC timings CL-tRCD-tRP-tRAS",
-        ["tRC JEDEC"] = "JEDEC tRC",
-        ["Напряжение по данным BIOS (SMBIOS)"] = "Configured voltage (SMBIOS)",
+        ["Настроенная скорость"] = "Configured speed",
+        ["Тайминги: CL, tRCD, tRP, tRAS"] = "Timings: CL, tRCD, tRP, tRAS",
+        ["Напряжение"] = "Voltage",
         ["Нет данных"] = "Unavailable",
         ["Системный кэш"] = "System cache",
         ["Остаток лимита выделения"] = "Remaining commit limit",
@@ -43,7 +39,7 @@ public class UiLanguage : INotifyPropertyChanged
         ["Запись"] = "Write",
         ["Копирование"] = "Copy",
         ["Паспорт SPD DDR4 или DDR5 не найден на шине SMBus."] = "No DDR4 or DDR5 SPD found on the SMBus.",
-        ["Планки одинакового объёма: тайминги отнесены к слотам предположительно."] = "Modules have the same capacity. Slot assignments are tentative.",
+        ["Тайминги SPD не сопоставлены с планками по серийным номерам."] = "SPD timings could not be matched to memory modules by serial number.",
         ["Для таймингов установите драйвер PawnIO."] = "Install the PawnIO driver to read timings.",
         ["Готово к запуску"] = "Ready to start",
         ["Быстрый"] = "Quick",
@@ -91,11 +87,10 @@ public class UiLanguage : INotifyPropertyChanged
 
     public string Display(string value)
     {
-        if (!English || value.Length == 0) return value;
+        if (Russian || value.Length == 0) return value;
         if (Labels.TryGetValue(value, out var label)) return label;
         if (value.Contains(" · "))
             return string.Join(" · ", value.Split(" · ").Select(Display));
-        // Legacy history and firmware cards contain formatted Russian units.
         return value.Replace("Модуль ", "Module ").Replace("Блок ", "Block ")
             .Replace("Нет данных", "Unavailable").Replace(" шт.", " modules").Replace(" из ", " of ")
             .Replace("не менее ", "at least ").Replace("ГБ/с", "GiB/s").Replace("МБ/с", "MiB/s")
@@ -104,7 +99,6 @@ public class UiLanguage : INotifyPropertyChanged
             .Replace("Замер не выполнен: ", "Benchmark failed: ").Replace("Шина SMBus недоступна: ", "SMBus unavailable: ")
             .Replace("шина занята другой программой.", "the bus is busy.")
             .Replace("Паспорт SPD прочитан у ", "SPD read for ").Replace("Паспорт SPD найден у ", "SPD found for ")
-            .Replace(" модулей, но его нельзя однозначно отнести к слотам.", " modules; slot assignments are ambiguous.")
             .Replace(" модулей.", " modules.").Replace("На проходе ", "On pass ")
             .Replace(" не удалось снова выделить память, выполнено проходов: ", " reallocation failed. Completed passes: ")
             .Replace("Не удалось прочитать историю: ", "Could not read history: ")
@@ -123,7 +117,9 @@ public class UiTextExtension(string path) : MarkupExtension, IMultiValueConverte
     {
         var binding = new MultiBinding { Converter = this, Mode = BindingMode.OneWay };
         binding.Bindings.Add(new Binding(path));
-        binding.Bindings.Add(new Binding(nameof(UiLanguage.English)) { Source = UiLanguage.Current });
+        binding.Bindings.Add(new Binding(nameof(UiLanguage.Russian)) {
+            Source = UiLanguage.Current
+        });
         return binding.ProvideValue(serviceProvider);
     }
     public object Convert(object[] values, Type type, object parameter, CultureInfo culture) =>

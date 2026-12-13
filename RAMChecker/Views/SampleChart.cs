@@ -77,7 +77,7 @@ public class SampleChart : FrameworkElement
             DrawLabel(dc, $"{percent:0}%", left - 8, y, TextAlignment.Right);
         }
         lastSecond = (long)Math.Floor(samples[^1].Seconds);
-        string unit = UiLanguage.Current.English ? "s" : "с";
+        string unit = UiLanguage.Current.Russian ? "с" : "s";
         double labelY = top + chartHeight + bottom / 2;
         DrawLabel(dc, $"0 {unit}", left, labelY, TextAlignment.Left);
         if (lastSecond > 0 && chartWidth >= 140)

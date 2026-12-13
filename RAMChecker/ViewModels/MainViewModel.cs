@@ -44,8 +44,12 @@ public class MainViewModel : ObservableObject
     }
     private void SavePreferences()
     {
-        try { storage.Write("settings.json", preferences); }
-        catch (Exception ex) { Notice = ex.Message; }
+        try {
+            storage.Write("settings.json", preferences);
+        }
+        catch (Exception ex) {
+            Notice = ex.Message;
+        }
     }
     private void ApplyLanguage()
     {
@@ -58,7 +62,7 @@ public class MainViewModel : ObservableObject
         var old = dictionaries.FirstOrDefault(d => d.Source?.OriginalString.StartsWith("/RAMChecker;component/Languages/") == true);
         dictionaries.Add(language);
         if (old != null) dictionaries.Remove(old);
-        UiLanguage.Current.Set(LanguageIndex == 1);
+        UiLanguage.Current.Set(LanguageIndex == 0);
         Overview.RefreshLanguage();
         Test.RefreshLanguage();
         foreach (var result in History) result.Refresh();
@@ -69,16 +73,37 @@ public class MainViewModel : ObservableObject
     public bool HasNoHistory => History.Count == 0;
     public RelayCommand DeleteResultCommand { get; }
 
-    public MainViewModel() : this(new LocalStorage()) { }
+    public MainViewModel() : this(CreateProjectStorage()) { }
 
+    private static LocalStorage CreateProjectStorage()
+    {
+        for (var directory = new System.IO.DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        {
+            if (System.IO.File.Exists(System.IO.Path.Combine(directory.FullName, "RAMChecker.csproj")))
+                return new LocalStorage(System.IO.Path.Combine(directory.FullName, "Data"));
+        }
+        return new LocalStorage();
+    }
+
+    // Подготавливает страницы окна, загружает настройки и настраивает таймер опроса памяти
     public MainViewModel(LocalStorage storage)
     {
         this.storage = storage;
         Overview = new(this);
         Test = new(this);
-        try { preferences = storage.Read<Preferences>("settings.json") ?? new(); }
-        catch (Exception ex) { Notice = ex.Message; }
-        if (!Intervals.Contains(IntervalMs)) preferences = preferences with { IntervalMs = 1000 };
+        try
+        {
+            var savedPreferences = storage.Read<Preferences>("settings.json");
+            if (savedPreferences is null)
+                SavePreferences();
+            else
+                preferences = savedPreferences;
+        }
+        catch (Exception ex) {
+            Notice = ex.Message;
+        }
+        if (!Intervals.Contains(IntervalMs))
+            preferences = preferences with { IntervalMs = 1000 };
         timer.Interval = TimeSpan.FromMilliseconds(IntervalMs);
         DeleteResultCommand = new(DeleteResult, () => SelectedResult is { Status: not DiagnosticStatus.Running });
         ApplyLanguage();
@@ -122,10 +147,13 @@ public class MainViewModel : ObservableObject
         }
     }
 
+    // Загружает корректные записи истории и сохраняет исходный файл в history.bad.json при ошибках разбора
     public async Task InitializeAsync()
     {
         try
         {
+            if (!System.IO.File.Exists(System.IO.Path.Combine(storage.DirectoryPath, "history.json")))
+                storage.WriteHistory([]);
             var loadedItems = storage.ReadHistory(out int skipped);
             foreach (var historyItem in loadedItems.OrderByDescending(historyItem => historyItem.Started))
                 History.Add(historyItem);
@@ -165,10 +193,7 @@ public class MainViewModel : ObservableObject
     {
         if (!historyWritable)
             return;
-        try
-        {
-            storage.WriteHistory(History);
-        }
+        try { storage.WriteHistory(History); }
         catch (Exception ex) { Notice = "Не удалось сохранить историю: " + ex.Message; }
     }
 

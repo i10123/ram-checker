@@ -33,15 +33,19 @@ public static partial class MemoryMonitor
 
     public static MemorySnapshot Read()
     {
+        var performanceInfo = new PerformanceInfo { Size = (uint)Marshal.SizeOf<PerformanceInfo>() };
+        if (GetPerformanceInfo(ref performanceInfo, performanceInfo.Size))
+        {
+            ulong pageSize = (ulong)performanceInfo.PageSize;
+            return new((ulong)performanceInfo.PhysicalTotal * pageSize, (ulong)performanceInfo.PhysicalAvailable * pageSize,
+                (ulong)performanceInfo.CommitTotal * pageSize, (ulong)performanceInfo.CommitLimit * pageSize,
+                (ulong)performanceInfo.SystemCache * pageSize);
+        }
+
         var memoryStatus = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
         if (!GlobalMemoryStatusEx(ref memoryStatus))
             throw new Win32Exception(Marshal.GetLastPInvokeError());
-        var performanceInfo = new PerformanceInfo { Size = (uint)Marshal.SizeOf<PerformanceInfo>() };
-        bool performanceInfoRead = GetPerformanceInfo(ref performanceInfo, performanceInfo.Size);
-        return new(memoryStatus.TotalPhysical, memoryStatus.AvailablePhysical,
-            performanceInfoRead ? (ulong)performanceInfo.CommitTotal * (ulong)performanceInfo.PageSize : null,
-            performanceInfoRead ? (ulong)performanceInfo.CommitLimit * (ulong)performanceInfo.PageSize : null,
-            performanceInfoRead ? (ulong)performanceInfo.SystemCache * (ulong)performanceInfo.PageSize : null);
+        return new(memoryStatus.TotalPhysical, memoryStatus.AvailablePhysical, null, null, null);
     }
 
     [StructLayout(LayoutKind.Sequential)]

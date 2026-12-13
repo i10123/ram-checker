@@ -25,7 +25,6 @@ public partial class ResultsView : UserControl
         try
         {
             ReportExporter.Save(result, dialog.FileName);
-            // Обработчик расширения настраивается пользователем. Запускаем его только с обычными правами.
             using var identity = WindowsIdentity.GetCurrent();
             if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
                 Process.Start(new ProcessStartInfo(dialog.FileName) { UseShellExecute = true });

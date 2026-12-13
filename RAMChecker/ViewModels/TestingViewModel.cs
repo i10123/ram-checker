@@ -10,7 +10,7 @@ namespace RAMChecker.ViewModels;
 public class TestingViewModel : ObservableObject
 {
     private readonly MainViewModel main;
-    private CancellationTokenSource? cancellation;
+    private CancellationTokenSource? cancellation; // объект, через который можно запросить отмену теста
     private Task? running;
     private DiagnosticResult? active;
     private long lastSaved;
@@ -69,7 +69,7 @@ public class TestingViewModel : ObservableObject
     public double MaxMemoryMiB => IsRunning ? runningSliderMaximum : Math.Max(MemoryMiB, SafeMiB(main.Overview.Memory));
     public bool MemoryShort => IsIdle && MemoryMiB > SafeMiB(main.Overview.Memory);
 
-    // Объём кратен 16 МБ, чтобы буфер делился на 256 равных блоков карты.
+    // Объём кратен 16 МБ, чтобы буфер делился на 256 равных блоков карты
     public double MemoryMiB
     {
         get;
@@ -111,17 +111,17 @@ public class TestingViewModel : ObservableObject
     private async Task StartAsync()
     {
         if ((ModeIndex == 3 || MemoryMiB * 2 > MaxMemoryMiB) && MessageBox.Show(
-            UiLanguage.Current.English ? $"The test will use {UiLanguage.Current.Display(TestMemoryText)} and load all CPU cores. Save open documents before continuing. Continue?" : $"Проверка займёт {TestMemoryText} и загрузит все ядра процессора. Компьютер может временно замедлиться, " +
-            "сохраните открытые документы. Продолжить?", RAMChecker.Helpers.UiLanguage.Current.Display("Большая нагрузка"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            UiLanguage.Current.Russian
+                ? $"Проверка займёт {TestMemoryText} и загрузит все ядра процессора. Компьютер может временно замедлиться, сохраните открытые документы. Продолжить?"
+                : $"The test will use {UiLanguage.Current.Display(TestMemoryText)} and load all CPU cores. Save open documents before continuing. Continue?",
+            UiLanguage.Current.Display("Большая нагрузка"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
-        // Пока был открыт вопрос, свободной памяти могло стать меньше, поэтому перед выделением буфера проверяем снова.
         if (MemoryMiB > SafeMiB(MemoryMonitor.Read()))
         {
-            MessageBox.Show(RAMChecker.Helpers.UiLanguage.Current.Display("Свободной памяти стало меньше, чем нужно для проверки с резервом для Windows. Уменьшите объём."),
-                RAMChecker.Helpers.UiLanguage.Current.Display("Недостаточно памяти"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(UiLanguage.Current.Display("Свободной памяти стало меньше, чем нужно для проверки с резервом для Windows. Уменьшите объём."),
+                UiLanguage.Current.Display("Недостаточно памяти"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        // Запуск с ключом --imitation добавляет искусственную ошибку, чтобы показать, как выглядит неисправная память.
         bool imitation = Environment.GetCommandLineArgs().Contains("--imitation");
         var session = new DiagnosticResult
         {
@@ -136,11 +136,9 @@ public class TestingViewModel : ObservableObject
         if (main.Overview.Memory is { } first) session.RecordLoad(0, first);
         main.AddResult(session);
 
-        // Сервис сообщает прогресс из фонового потока, Progress переносит его в поток интерфейса.
         var lastSpeedSample = (Seconds: 0d, Bytes: 0L);
         var progress = new Progress<DiagnosticProgress>(progressReport =>
         {
-            // Скорость — сколько гигабайт буфера записано и проверено за время с прошлого отчёта.
             if (active != session) return;
             if (progressReport.Elapsed.TotalSeconds - lastSpeedSample.Seconds >= 0.5)
             {
@@ -169,13 +167,11 @@ public class TestingViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            // Ошибки самой проверки сервис превращает в статус; сюда попадают неверные параметры и непредвиденные сбои.
             result = session;
             (result.Status, result.Detail) = (DiagnosticStatus.Failed, ex.Message);
         }
         finally
         {
-            // При любом исходе снимается запрет сна и освобождается отмена — проверку можно запустить снова.
             MemoryMonitor.KeepAwake(false);
             cancellation.Dispose();
             (active, cancellation) = (null, null);
@@ -184,9 +180,8 @@ public class TestingViewModel : ObservableObject
         main.SelectedResult = result;
         main.SaveHistory();
         (Stage, Cells, Percent, SpeedText, LastResult) = (result.StatusText, result.Cells, result.Status == DiagnosticStatus.Completed ? 100 : Percent, "—", result);
-        await main.Overview.ReadWheaAsync(); // За время проверки Windows могла записать новые ошибки памяти.
-        MemoryMonitor.ReturnFreeMemory(); // Убираем накопившиеся за проверку снимки прогресса.
-        // Если окно свёрнуто или в фоне, о завершении сообщают итог на значке и системный звук.
+        await main.Overview.ReadWheaAsync();
+        MemoryMonitor.ReturnFreeMemory();
         resultOnTaskbar = !Application.Current.MainWindow.IsActive;
         (result.HasErrors ? SystemSounds.Hand : SystemSounds.Asterisk).Play();
         NotifyChanged();

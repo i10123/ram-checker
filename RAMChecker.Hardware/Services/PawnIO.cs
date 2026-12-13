@@ -1,22 +1,18 @@
 using System.ComponentModel;
-using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
 namespace RAMChecker.Services;
 
-// Обёртка над драйвером PawnIO: загружает модуль шины SMBus и вызывает его функции.
+// Обёртка над драйвером PawnIO: загружает модуль шины SMBus и вызывает его функции
 public sealed partial class PawnIO : IDisposable
 {
     private const string Lib = "PawnIOLib";
-    private static readonly object LibraryLock = new();
+    private static readonly Lock LibraryLock = new();
     private static IntPtr libraryHandle;
     private readonly PawnIoHandle handle;
 
-    // Библиотека драйвера лежит в папке установки PawnIO, а не рядом с программой.
-    static PawnIO() => NativeLibrary.SetDllImportResolver(typeof(PawnIO).Assembly, (name, _, _) => name == Lib
-        ? LoadLibrary()
-        : IntPtr.Zero);
+    static PawnIO() => NativeLibrary.SetDllImportResolver(typeof(PawnIO).Assembly, (name, _, _) => name == Lib ? LoadLibrary() : IntPtr.Zero);
 
     private static IntPtr LoadLibrary()
     {
@@ -28,9 +24,8 @@ public sealed partial class PawnIO : IDisposable
             string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             if (!Path.IsPathFullyQualified(programFiles))
                 throw new DllNotFoundException("Не удалось определить каталог установки PawnIO.");
-
             string libraryPath = Path.Combine(programFiles, "PawnIO", "PawnIOLib.dll");
-            // LoadLibraryEx ограничивает поиск зависимостей каталогом PawnIO и System32.
+
             var loadedLibrary = LoadLibraryEx(libraryPath, IntPtr.Zero,
                 DllImportSearchPath.UseDllDirectoryForDependencies | DllImportSearchPath.System32);
             if (loadedLibrary == IntPtr.Zero)
@@ -67,8 +62,7 @@ public sealed partial class PawnIO : IDisposable
         }
     }
 
-    public bool Execute(string function, long[] input, long[] output) =>
-        Execute(function, input, output, out _);
+    public bool Execute(string function, long[] input, long[] output) => Execute(function, input, output, out _);
 
     internal bool Execute(string function, long[] input, long[] output, out nuint returned) =>
         pawnio_execute(handle, function, input, (nuint)input.Length, output, (nuint)output.Length, out returned) == 0;
@@ -81,8 +75,7 @@ public sealed partial class PawnIO : IDisposable
             Marshal.ThrowExceptionForHR(result);
     }
 
-    // [Out] обязателен: по правилам маршалинга массив передаётся только «внутрь», и без атрибута
-    // результат функции драйвера официально не гарантированно возвращается в программу.
+    // Объявления функций из DLL для загрузки PawnIO и работы с драйвером
     [LibraryImport(Lib)]
     private static partial int pawnio_open(out PawnIoHandle handle);
     [LibraryImport(Lib)]

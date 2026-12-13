@@ -2,6 +2,7 @@ using System.Windows.Input;
 
 namespace RAMChecker.Helpers
 {
+    // Связывает кнопки WPF с действиями программы и определяет, когда кнопки доступны
     public class RelayCommand(Action execute, Func<bool>? canExecute = null) : ICommand
     {
         public event EventHandler? CanExecuteChanged

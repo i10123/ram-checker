@@ -1,6 +1,6 @@
 namespace RAMChecker.Models
 {
-    // Характеристики одного модуля памяти: паспорт из SMBIOS, тайминги из SPD.
+    // Характеристики одного модуля памяти
     public class ModuleMemoryModel
     {
         public const string NoData = "Нет данных";
@@ -14,14 +14,9 @@ namespace RAMChecker.Models
         public string RAM_formFactor { get; set; } = NoData;
         public string RAM_slot { get; set; } = NoData;
         public string RAM_voltage { get; set; } = NoData;
-
-        // Настроенная в BIOS скорость из SMBIOS, в MT/s.
-        public string RAM_speed { get; set; } = NoData;
-
-        // Тайминги CL-tRCD-tRP-tRAS и tRC в тактах по паспорту SPD.
-        public string RAM_timings { get; set; } = NoData;
-        public string RAM_tRC { get; set; } = NoData;
-
+        public string RAM_speed { get; set; } = NoData; // Настроенная из SMBIOS
+        public string RAM_timings { get; set; } = NoData; // Тайминги CL-tRCD-tRP-tRAS по паспорту SPD
+        public string RAM_tRC { get; set; } = NoData; // Тайминг tRC по паспорту SPD
         public string DisplayName => $"Модуль {Number} · {RAM_maker} {RAM_partNumber}";
     }
 }
