@@ -6,8 +6,7 @@ namespace RAMChecker.Services;
 public class LocalStorage(string? customDirectory = null)
 {
     private const string HistoryFile = "history.json", HistoryBackupFile = "history.bad.json";
-    public string DirectoryPath { get; } = customDirectory ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MemScope");
+    public string DirectoryPath { get; } = customDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MemScope");
     private readonly JsonSerializerOptions jsonOptions = new() { WriteIndented = true };
 
     public T? Read<T>(string fileName)
@@ -86,11 +85,7 @@ public class LocalStorage(string? customDirectory = null)
             }
         }
     }
-    // Правильный JSON может содержать неверные данные (файл правили вручную или он повреждён): такие записи
-    // пропускаются, иначе они сломали бы карту и отчёт. Записи разбираются по одной: неизвестный статус или
-    // поле не того типа портят только свою запись, а не всю историю. Исходный файл сохраняется рядом,
-    // потому что следующее сохранение истории его перезапишет. Если файл не разбирается целиком,
-    // история начинается заново, а skipped равен -1.
+    
     public List<DiagnosticResult> ReadHistory(out int skipped)
     {
         using var source = OpenRead(HistoryFile);
@@ -110,12 +105,11 @@ public class LocalStorage(string? customDirectory = null)
             source.Position = 0;
             ReplaceFile(HistoryBackupFile, source.CopyTo);
         }
-        // Незавершённая проверка сохранена промежуточным автосохранением: счётчик, карта и ошибки на тот момент.
         foreach (var item in items.Where(record => record.Status == DiagnosticStatus.Running))
         {
             item.Status = DiagnosticStatus.Interrupted;
             item.Detail = "Приложение завершилось до получения итогового результата.";
-            item.Map.AsSpan().Replace(MemoryDiagnosticService.Waiting, MemoryDiagnosticService.Ok); // Как в итоге проверки.
+            item.Map.AsSpan().Replace(MemoryDiagnosticService.Waiting, MemoryDiagnosticService.Ok);
         }
         return items;
     }
@@ -148,7 +142,7 @@ public class LocalStorage(string? customDirectory = null)
                 if (element.Deserialize<DiagnosticResult>(jsonOptions) is { } record && IsValid(record))
                     items.Add(record);
             }
-            catch (JsonException) { } // Запись не разбирается — пропускаем её.
+            catch (JsonException) { }
         }
         skipped = root.GetArrayLength() - items.Count;
         return items;

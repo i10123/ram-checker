@@ -13,7 +13,7 @@ public record MemorySnapshot(ulong Total, ulong Available, ulong? Committed, ulo
     public double LoadPercent => Total == 0 ? 0 : Used * 100d / Total;
     public static string Format(ulong bytes) => bytes < 1073741824
         ? $"{bytes / 1048576d:0.#} МБ" : $"{bytes / 1073741824d:0.0} ГБ";
-    // Windows и другим программам оставляем не меньше 1 ГБ или 10 % памяти, иначе страницы буфера уйдут в файл подкачки.
+    // Windows и другим программам оставляем не меньше 1 ГБ или 10 %
     public static long SafeTestBytes(MemorySnapshot snapshot)
     {
         ulong available = Math.Min(snapshot.Available, snapshot.RemainingCommit ?? snapshot.Available);
@@ -24,13 +24,16 @@ public record MemorySnapshot(ulong Total, ulong Available, ulong? Committed, ulo
 
 public static partial class MemoryMonitor
 {
-    // Агрессивная сборка мусора не только освобождает объекты, но и возвращает свободную память Windows.
-    public static void ReturnFreeMemory() => GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+    public static void ReturnFreeMemory() => GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true); // сборщик мусора
 
-    // Во время проверки Windows не уходит в сон: ES_CONTINUOUS | ES_SYSTEM_REQUIRED, после проверки — только ES_CONTINUOUS.
-    // Флаг действует для вызвавшего потока, поэтому включается и выключается из потока интерфейса.
-    public static void KeepAwake(bool enabled) => SetThreadExecutionState(enabled ? 0x80000001u : 0x80000000u);
+    // отключает переход в спящий режим Windows
+    public static void KeepAwake(bool enabled)
+    {
+        if (SetThreadExecutionState(enabled ? 0x80000001u : 0x80000000u) == 0)
+            System.Diagnostics.Trace.TraceWarning("Не удалось изменить режим сна Windows (KeepAwake: {0}).", enabled);
+    }
 
+    // запрашивает у Windows текущее состояние памяти
     public static MemorySnapshot Read()
     {
         var performanceInfo = new PerformanceInfo { Size = (uint)Marshal.SizeOf<PerformanceInfo>() };
@@ -62,13 +65,15 @@ public static partial class MemoryMonitor
             KernelTotal, KernelPaged, KernelNonpaged, PageSize;
         public uint HandleCount, ProcessCount, ThreadCount;
     }
-    // LibraryImport (.NET 7+) генерирует код вызова Win32 при компиляции, а не во время работы программы.
+    // Запасной источник данных об ОЗУ. Возвращает объёмы в байтах.
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GlobalMemoryStatusEx(ref MemoryStatus memoryStatusBuffer);
+    // Основной источник данных об ОЗУ, commit и кэше. Возвращает объёмы в страницах.
     [LibraryImport("psapi.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetPerformanceInfo(ref PerformanceInfo performanceInformation, uint structureSize);
+    // Устанавливает или снимает запрет на автоматический сон. Ноль означает ошибку.
     [LibraryImport("kernel32.dll")]
     private static partial uint SetThreadExecutionState(uint executionStateFlags);
 }

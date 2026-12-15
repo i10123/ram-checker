@@ -1,4 +1,3 @@
-using System.IO;
 using OxyPlot;
 using OxyPlot.Axes;
 using OxyPlot.Series;
@@ -11,10 +10,8 @@ using RAMChecker.Models;
 
 namespace RAMChecker.Services;
 
-// Формирует отчёт о проверке в одном из форматов: HTML (с картой памяти), PDF или Markdown.
 public static class ReportExporter
 {
-    // Формат выбирается по расширению имени файла.
     public static void Save(DiagnosticResult result, string path)
     {
         string extension = Path.GetExtension(path).ToLowerInvariant();
@@ -26,7 +23,6 @@ public static class ReportExporter
             throw new NotSupportedException("Поддерживаемые форматы отчёта: HTML, PDF и Markdown.");
     }
 
-    // Общая таблица «параметр — значение» для всех форматов.
     private static (string, string)[] Summary(DiagnosticResult result) => [("Дата", result.StartedText), ("Режим", result.Mode), ("Алгоритм", result.AlgorithmName),
         ("Длительность", result.DurationText), ("Объём проверки", result.MemoryText), ("Проверено полным проходом", result.CheckedText),
         ("Проходов", result.Passes.ToString()), ("Ошибок", result.ErrorCount.ToString())];
@@ -71,7 +67,7 @@ public static class ReportExporter
     private static string LoadRow(string second, LoadSample? sample) =>
         $"| {second} | {sample?.PhysicalPercent.ToString("0.#") ?? "—"} | {sample?.CommitPercent?.ToString("0.#") ?? "—"} |";
 
-    // ASCII-пунктуация может открывать разметку, ссылку или новую ячейку таблицы.
+    // готовит текст для вставки в Markdown
     private static string EscapeMarkdown(string text)
     {
         var escaped = new StringBuilder(text.Length);
@@ -87,7 +83,7 @@ public static class ReportExporter
         return escaped.ToString();
     }
 
-    // PDF собирает библиотека MigraDoc: абзацы и таблицы раскладываются по страницам сами.
+    // PDF собирает библиотека MigraDoc
     private static void SavePdf(DiagnosticResult result, string path)
     {
         var document = new Document();
@@ -182,7 +178,6 @@ public static class ReportExporter
     public static string CreateHtml(DiagnosticResult result)
     {
         static string Encode(string text) => WebUtility.HtmlEncode(text);
-        // Карта буфера: 32 × 8 клеток, цвет показывает состояние блока (у идущей проверки «ждёт прохода» — тоже зелёный).
         var mapCells = string.Concat(result.Map.Select((state, cellIndex) =>
             $"<rect x='{cellIndex % 32 * 22}' y='{cellIndex / 32 * 22}' width='20' height='20' rx='3' fill='{(state == 2 ? "#d13438" : state is 1 or 3 ? "#0f7b0f" : "#c8ced6")}'/>"));
         var tableRows = string.Concat(Summary(result).Select(row => $"<tr><td>{row.Item1}</td><td>{Encode(row.Item2)}</td></tr>"));

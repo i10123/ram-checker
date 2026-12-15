@@ -4,7 +4,6 @@ using RAMChecker.Services;
 
 namespace RAMChecker.Models;
 
-// Состояние проверки. В history.json хранится названием ("Completed")
 [JsonConverter(typeof(JsonStringEnumConverter<DiagnosticStatus>))]
 public enum DiagnosticStatus
 {
@@ -12,11 +11,11 @@ public enum DiagnosticStatus
     Completed,  // все проходы завершены
     Stopped,    // остановлена пользователем
     Errors,     // остановлена на первой ошибке
-    Failed,     // не выполнена, например не удалось выделить память
-    Interrupted // приложение закрылось во время проверки, в истории промежуточный результат
+    Failed,     // не выполнена
+    Interrupted // приложение закрылось во время проверки
 }
 
-// Одна найденная ошибка: смещение в буфере программы (не физический адрес), ожидаемое и прочитанное значения.
+// данные об ошибке памяти
 public record MemoryError(long Offset, uint Expected, uint Actual, string Stage, int Pass)
 {
     public string OffsetText => $"0x{Offset:X10}";
@@ -24,7 +23,7 @@ public record MemoryError(long Offset, uint Expected, uint Actual, string Stage,
     public string ActualText => $"0x{Actual:X8}";
 }
 
-// Клетка карты памяти: состояние блока буфера и подсказка с его диапазоном адресов.
+// Клетка карты памяти
 public record MemoryCell(int Index, byte State, long BlockBytes)
 {
     public string TooltipText => $"Блок {Index + 1} · 0x{Index * BlockBytes:X9}–0x{(Index + 1) * BlockBytes - 1:X9} · " + State switch
@@ -44,7 +43,7 @@ public record LoadSample(double Seconds, double PhysicalPercent, double? CommitP
 
 public record ModuleLine(string Slot, string Title, string Specs);
 
-// Итог одной проверки памяти; сохраняется в историю и выгружается в отчёт.
+// Итог одной проверки памяти
 public class DiagnosticResult : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -62,15 +61,15 @@ public class DiagnosticResult : INotifyPropertyChanged
     public string Configuration { get; set; } = "";
     public List<LoadSample> Samples { get; set; } = [];
     private long observation, stride = 1;
+    // добавляет на график свежий замер
     public void RecordLoad(double seconds, MemorySnapshot snapshot)
     {
-        // Keep both endpoints across a long run. When full, halve the historical resolution.
         var points = new List<LoadSample>(Samples);
         if (observation > 0 && (observation - 1) % stride != 0)
             points.RemoveAt(points.Count - 1);
         if (points.Count >= 120)
         {
-            points = points.Where((_, index) => index % 2 == 0).ToList();
+            points = [.. points.Where((_, index) => index % 2 == 0)];
             stride *= 2;
         }
         points.Add(new(seconds, snapshot.LoadPercent, snapshot.CommitLimit is > 0 && snapshot.Committed is ulong used
@@ -83,22 +82,15 @@ public class DiagnosticResult : INotifyPropertyChanged
     public byte[] Map { get; set; } = new byte[MemoryDiagnosticService.MapSize];
 
     [JsonIgnore] public string StartedText => Started.ToLocalTime().ToString("dd MMMM yyyy, HH:mm");
-    // Часы считаются целиком, без перехода в сутки: циклическая проверка может идти дольше 24 часов.
     [JsonIgnore] public string DurationText => $"{(long)(ElapsedSeconds / 3600):00}:{TimeSpan.FromSeconds(ElapsedSeconds):mm':'ss}";
     [JsonIgnore] public string MemoryText => MemorySnapshot.Format((ulong)RequestedBytes);
-    // Объём, прошедший хотя бы один полный проход: после первого прохода — весь буфер, до него — только
-    // зелёные блоки карты. При ранней остановке запрошенный объём проверен не весь.
     [JsonIgnore] public long CheckedBytes => RequestedBytes / Map.Length * (Passes > 0 ? Map.Length : Map.Count(cellState => cellState == MemoryDiagnosticService.Ok));
-    // Красный блок первого прохода мог пройти оба обхода, а мог быть остановлен на ошибке — карта этого не различает.
-    // Поэтому в таком случае объём указан как нижняя граница.
     [JsonIgnore] public string CheckedText => (Passes == 0 && Map.Contains(MemoryDiagnosticService.Error) ? "не менее " : "")
         + MemorySnapshot.Format((ulong)CheckedBytes);
     [JsonIgnore] public string Description => $"{Mode} · {DurationText} · {MemoryText}";
     [JsonIgnore] public bool HasErrors => ErrorCount > 0;
-    // Уровень для цвета в списке: 0 — не завершена, 1 — без ошибок, 2 — есть ошибки.
     [JsonIgnore] public int Level => ErrorCount > 0 ? 2 : Status == DiagnosticStatus.Completed ? 1 : 0;
     [JsonIgnore] public MemoryCell[] Cells => MemoryCell.From(Map, RequestedBytes);
-    // Строка конфигурации «слот: производитель модель, объём, скорость, тайминги» делится на три части для карточки планки.
     [JsonIgnore] public ModuleLine[] ConfigurationModules => [.. Configuration.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line =>
     {
         var slotAndRest = line.Split(": ", 2);
@@ -106,9 +98,6 @@ public class DiagnosticResult : INotifyPropertyChanged
         return new ModuleLine(slotAndRest.Length > 1 ? slotAndRest[0] : "", titleAndSpecs[0], titleAndSpecs.Length > 1 ? titleAndSpecs[1].Replace(", ", " · ") : "");
     })];
 
-    // Переносит в идущую проверку данные отчёта о ходе. Автосохранение раз в 10 секунд должно хранить
-    // согласованные счётчик, карту и список ошибок (не больше первых 1000, как в итоге), чтобы после
-    // аварийного закрытия история показывала то же, что было на экране.
     public void ApplyProgress(DiagnosticProgress progress)
     {
         ProcessedBytes = progress.ProcessedBytes;
@@ -117,7 +106,6 @@ public class DiagnosticResult : INotifyPropertyChanged
             Map = progress.Map;
         if (progress.Errors is not null)
             Errors = [.. progress.Errors];
-        // Пустое имя свойства — все привязки к объекту перечитываются, в том числе вычисляемые (статус, карта).
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
     }
 

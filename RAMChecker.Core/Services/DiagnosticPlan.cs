@@ -41,9 +41,10 @@ public static partial class MemoryDiagnosticService
         var steps = new List<Step>();
         int random = unchecked(cycle * 4) & 0x7ffffffc;
         if (random == 0) random = 4;
+        // Stress. Для каждой из четырёх масок заполняем память шаблоном, копируем данные,
+        // сверяем копию, инвертируем её и проверяем результат инверсии.
         if (mode == DiagnosticMode.Stress)
         {
-            // Each sweep pairs different regions. Reverse the source and destination on the next cycle.
             foreach (int mask in new[] { 1, 8, 32, 128 })
             {
                 int pattern = random ^ (mask << 4);
@@ -56,6 +57,8 @@ public static partial class MemoryDiagnosticService
             }
             return steps;
         }
+        // Quick. Для двух шаблонов заполняем память, затем проверяем и инвертируем
+        // значения при проходах вперёд и назад
         void Inversions(int pattern)
         {
             string name = PatternName(pattern);
@@ -66,6 +69,10 @@ public static partial class MemoryDiagnosticService
         Inversions(1);
         Inversions(2);
         if (mode == DiagnosticMode.Quick) return steps;
+        // Полный и циклический режимы продолжают проверку с дополнительными шаблонами.
+        // Modulo-20 записывает шаблон в каждое 20-е слово с выбранного смещения,
+        // дважды перезаписывает остальные слова и сверяет записанный шаблон.
+        // Повторяем это для всех 20 смещений, затем проверяем программную чётность.
         for (int shift = 0; shift < 32; shift++) Inversions(3 + shift * 4);
         Inversions(random);
         for (int offset = 0; offset < 20; offset++)
@@ -88,13 +95,15 @@ public static partial class MemoryDiagnosticService
         switch (step.Kind)
         {
             case Operation.Fill:
+                // Заполняем блок значениями шаблона.
                 FillBlock(data, first, step.PatternId, token);
                 return bytes;
-            case Operation.Forward:
-            case Operation.Backward:
+            case Operation.Forward:  // Проверяем и инвертируем слова от начала блока.
+            case Operation.Backward: // Проверяем и инвертируем слова от конца блока.
                 CheckBlock(data, first, step.PatternId, step.Kind == Operation.Backward, onError, token);
                 return bytes * 2;
             case Operation.Copy:
+                // Копируем данные из парного блока в выбранный блок-получатель.
                 if ((block & step.PairMask) != step.Offset) return 0;
                 for (int start = 0; start < data.Length;)
                 {
@@ -104,9 +113,9 @@ public static partial class MemoryDiagnosticService
                     start += size;
                 }
                 return bytes * 2;
-            case Operation.CheckCopy:
-            case Operation.CheckInverse:
-            case Operation.Parity:
+            case Operation.CheckCopy:    // Сверяем данные и записываем инверсию ожидаемых значений.
+            case Operation.CheckInverse: // Сверяем данные с инвертированным шаблоном.
+            case Operation.Parity:       // Сверяем каждое слово с шаблоном для его позиции.
                 long source = step.Kind != Operation.Parity && (block & step.PairMask) == step.Offset
                     ? (long)(block ^ step.PairMask) * data.Length : first;
                 for (int i = 0; i < data.Length; i++)
@@ -120,12 +129,13 @@ public static partial class MemoryDiagnosticService
                 }
                 return step.Kind == Operation.CheckCopy ? bytes * 2 : bytes;
             default:
-                // Each residue is relative to the whole allocation, including blocks shorter than 20 words.
+                // Modulo-20. Определяем первое выбранное слово с учётом позиции блока.
                 int residue = (int)((step.Offset + 20 - first % 20) % 20);
                 long selected = ((long)data.Length + 19 - residue) / 20;
                 uint value = Pattern(step.Offset, step.PatternId);
                 if (step.Kind == Operation.ModDisturb)
                 {
+                    // Перезаписываем инверсией шаблона все слова вне выбранной группы.
                     for (int i = 0; i < data.Length; i++)
                     {
                         if ((i & CancellationCheckMask) == 0) token.ThrowIfCancellationRequested();
@@ -136,6 +146,7 @@ public static partial class MemoryDiagnosticService
                 for (long i = residue; i < data.Length; i += 20)
                 {
                     if (((i - residue) & CancellationCheckMask) == 0) token.ThrowIfCancellationRequested();
+                    // Записываем или сверяем шаблон в каждом выбранном слове.
                     if (step.Kind == Operation.ModWrite)
                         data[(int)i] = value;
                     else

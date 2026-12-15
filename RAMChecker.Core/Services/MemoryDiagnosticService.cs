@@ -6,7 +6,6 @@ using RAMChecker.Models;
 
 namespace RAMChecker.Services;
 
-// Map и Errors — копии, которые интерфейс может оставить у себя; null — без изменений с прошлого отчёта.
 public record DiagnosticProgress(string Stage, int Pass, int Passes, double Percent, TimeSpan Elapsed,
     long ErrorCount, long ProcessedBytes, byte[]? Map, MemoryError[]? Errors, byte[]? LiveMap = null);
 
@@ -14,32 +13,24 @@ public enum DiagnosticMode { Quick, Full, Continuous, Stress }
 
 public static partial class MemoryDiagnosticService
 {
-    public const string Algorithm = "Свой адрес с инверсией";
-    // Буфер делится на столько же блоков, сколько клеток на карте памяти.
+    public const string Algorithm = "Свой адрес с инверсией"; // Значение для каждой ячейки вычисляется по её адресу, затем проверяется и инвертируется
     public const int MapSize = 256;
-    // Waiting — блок уже проверялся без ошибок, но текущий проход до него ещё не дошёл.
     public const byte NotChecked = 0, Ok = 1, Error = 2, Waiting = 3, Checking = 4, StepDone = 5;
     private static readonly string[] Steps = ["Заполнение", "Проверка вперёд", "Проверка назад"];
     private static readonly string[] Patterns = ["Свой адрес", "Шахматный шаблон", "Бегущая единица", "Случайный шаблон"];
-    private static readonly SemaphoreSlim DiagnosticGate = new(1, 1); // Рабочий набор общий для всего процесса.
-    // Отмена проверяется раз в 65 536 ячеек (256 КБ): «Остановить» срабатывает почти сразу,
-    // а одна лишняя проверка условия на такой участок не замедляет цикл.
-    private const int CancellationCheckMask = 0xFFFF;
+    private static readonly SemaphoreSlim DiagnosticGate = new(1, 1);
+    private const int CancellationCheckMask = 0xFFFF; // Отмена проверяется раз в 256 КБ
 
-    // Шаблон адреса: умножение на нечётное число взаимно однозначно, поэтому соседние ячейки хранят разные значения.
-    // Шахматный шаблон: 1010… и 0101… чередуются через ячейку и меняются местами каждые четыре прохода.
-    // Бегущая единица: в слове один единичный бит, у соседней ячейки он сдвинут на разряд; инверсия даёт бегущий ноль.
-    // Случайный шаблон: адрес перемешивается сдвигами xorshift, поэтому значение можно заново вычислить при проверке.
-    // Старшие биты адреса подмешиваются отдельным умножением: у ячеек на расстоянии 16 ГБ и больше младшая
-    // половина адреса совпадает, а старшая — нет, поэтому и такие ячейки получают разные значения.
-    // Функция вызывается для каждой ячейки, поэтому встраивается прямо в циклы записи и проверки:
-    // без вызова и с выбором шаблона, вынесенным за цикл, проверка идёт примерно на треть быстрее.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static uint Pattern(long address, int pass) => ((pass - 1) % 4) switch
     {
+        // Свой адрес. Вычисляем число по номеру слова и номеру шаблона.
         0 => AddressPattern(address, pass),
+        // Шахматный. В соседних словах чередуются 1010… и 0101….
         1 => ((address + pass / 4) & 1) == 0 ? 0xAAAAAAAAu : 0x55555555u,
+        // Бегущая единица. В каждом следующем слове единица сдвигается на один бит.
         2 => 1u << (int)((address + pass / 4 + 3) % 32),
+        // Псевдослучайный. Перемешиваем биты числа, вычисленного по номеру слова.
         _ => Xorshift(AddressPattern(address, pass))
     };
 
@@ -65,9 +56,8 @@ public static partial class MemoryDiagnosticService
         }
     }
 
-    // Сверяет блок с ожидаемыми значениями и записывает инверсию. Возвращает число ошибок.
-    public static int CheckBlock(Span<uint> block, long firstAddress, int pass, bool backward, Action<long, uint, uint> onError,
-        CancellationToken cancellationToken = default)
+    // Сверяет блок с ожидаемыми значениями и записывает инверсию
+    public static int CheckBlock(Span<uint> block, long firstAddress, int pass, bool backward, Action<long, uint, uint> onError, CancellationToken cancellationToken = default)
     {
         int errorCount = 0;
         for (int position = 0; position < block.Length; position++)
@@ -81,7 +71,6 @@ public static partial class MemoryDiagnosticService
             {
                 errorCount++;
                 onError(firstAddress + index, expected, actual);
-                // При остановке на первой ошибке onError отменяет токен, и поток сразу выходит из блока.
                 cancellationToken.ThrowIfCancellationRequested();
             }
             block[index] = ~expected;
@@ -89,16 +78,9 @@ public static partial class MemoryDiagnosticService
         return errorCount;
     }
 
-    // Буфер выделяется вне сборщика мусора: после проверки память сразу возвращается Windows.
-    // Каждый блок закрепляется в оперативной памяти (VirtualLock), чтобы Windows не вытеснила его в файл подкачки.
-    // imitation — искусственная ошибка для проверки отображения: после заполнения в одном блоке переворачивается бит.
-    // stopOnFirstError: блоки проверяются параллельно, и до остановки каждый поток может успеть найти
-    // по одной ошибке, поэтому счётчик ошибок не больше числа потоков, а не строго единица.
     public static Task<DiagnosticResult> RunAsync(long bytes, DiagnosticMode mode, bool stopOnFirstError,
         IProgress<DiagnosticProgress> progress, CancellationToken cancellationToken, bool imitation = false)
     {
-        // Буфер делится на 256 блоков из целых 32-битных слов. В блоке не меньше 8 слов (имитация портит ячейку 7)
-        // и не больше int.MaxValue — больше не вмещает Span. Интерфейс передаёт объём, кратный 16 МБ, от 64 МБ.
         long wordsPerBlock = bytes / 4 / MapSize;
         if (bytes % (4 * MapSize) != 0 || wordsPerBlock is < 8 or > int.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(bytes), bytes, "Объём должен быть кратен 1 КБ и не меньше 8 КБ.");
@@ -109,7 +91,11 @@ public static partial class MemoryDiagnosticService
 
         return Task.Run(async () =>
         {
-            var result = new DiagnosticResult { RequestedBytes = bytes, Mode = ModeName(mode), AlgorithmName = Describe(mode) };
+            var result = new DiagnosticResult {
+                RequestedBytes = bytes,
+                Mode = ModeName(mode),
+                AlgorithmName = Describe(mode)
+            };
             try
             {
                 await DiagnosticGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -122,7 +108,7 @@ public static partial class MemoryDiagnosticService
 
             try
             {
-                return Run(result, (int)wordsPerBlock, mode, stopOnFirstError, progress, cancellationToken, imitation);
+                return Run(result, (int)wordsPerBlock, mode, stopOnFirstError, progress, imitation, cancellationToken);
             }
             finally
             {
@@ -132,25 +118,25 @@ public static partial class MemoryDiagnosticService
     }
 
     private static unsafe DiagnosticResult Run(DiagnosticResult result, int blockWords, DiagnosticMode mode, bool stopOnFirstError,
-        IProgress<DiagnosticProgress> progress, CancellationToken cancellationToken, bool imitation)
+        IProgress<DiagnosticProgress> progress, bool imitation, CancellationToken cancellationToken)
     {
-        long bytes = result.RequestedBytes;
-        using var currentProcess = Process.GetCurrentProcess();
-        var (originalMinWorkingSet, originalMaxWorkingSet) = (currentProcess.MinWorkingSet, currentProcess.MaxWorkingSet);
-        bool bufferLocked = true;
-        bool restoreWorkingSet = false;
-        var stopwatch = new Stopwatch();
-        using var stopSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var blockAddresses = new nint[MapSize];
-        int pass = 0, sentErrorCount = 0;
-        long processedBytes = 0, cycleStart = 0, cycleBytes = 0;
-        long lastReport = -200;
-        var liveMap = new byte[MapSize];
-        long lastCompletedFrame = -1000;
-        bool mapChanged = true;
-        string stage = "";
-        var resultLock = new Lock();
-        Span<uint> GetBlock(int index) => new((void*)blockAddresses[index], blockWords);
+        long bytes = result.RequestedBytes; // Запрошенный объём памяти
+        using var currentProcess = Process.GetCurrentProcess(); // Процесс нашей программы
+        var (originalMinWorkingSet, originalMaxWorkingSet) = (currentProcess.MinWorkingSet, currentProcess.MaxWorkingSet); // Исходные лимиты памяти процесса в ОЗУ
+        bool bufferLocked = true; // Станет false, если закрепление не удалось
+        bool restoreWorkingSet = false; // Нужно ли вернуть исходные лимиты
+        var stopwatch = new Stopwatch(); // Замеряем время теста
+        using var stopSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken); // Связываем отмену теста с отменой запуска
+        var blockAddresses = new nint[MapSize]; // Здесь будут адреса блоков
+        int pass = 0, sentErrorCount = 0; // Номер цикла и число уже переданных ошибок
+        long processedBytes = 0, cycleStart = 0, cycleBytes = 0; // Объём работы всего, на старте и за цикл
+        long lastReport = -200; // Когда отправили последнее обновление
+        var liveMap = new byte[MapSize]; // Текущее состояние каждого блока
+        long lastCompletedFrame = -1000; // Когда показывали итоги последнего цикла
+        bool mapChanged = true; // Нужно ли отправить обновлённую карту
+        string stage = ""; // Название текущего шага
+        var resultLock = new Lock(); // Обновляем результат по очереди
+        Span<uint> GetBlock(int index) => new((void*)blockAddresses[index], blockWords); // Доступ к словам блока по его номеру
 
         void Report(bool force = false)
         {
@@ -189,18 +175,18 @@ public static partial class MemoryDiagnosticService
         try
         {
             stopSource.Token.ThrowIfCancellationRequested();
-            // Предел закрепления зависит от минимального рабочего набора. Увеличиваем сначала максимум, затем минимум.
+            // Настройка лимитов рабочего набора
             try
             {
                 currentProcess.MaxWorkingSet = checked(originalMaxWorkingSet + (nint)bytes);
                 restoreWorkingSet = true;
                 currentProcess.MinWorkingSet = checked(originalMinWorkingSet + (nint)bytes);
             }
-            catch (Exception exception) when (exception is Win32Exception or OverflowException) { bufferLocked = false; }
+            catch (Exception exception) when (exception is Win32Exception or OverflowException) {
+                bufferLocked = false;
+            }
             stopwatch.Start();
 
-            // Блоки обрабатываются параллельно на всех ядрах; шаги идут по всему буферу,
-            // поэтому данные не успевают остаться в кэше процессора между записью и проверкой.
             var parallelOptions = new ParallelOptions { CancellationToken = stopSource.Token };
             for (int index = 0; index < MapSize; index++)
             {
@@ -213,6 +199,7 @@ public static partial class MemoryDiagnosticService
             {
                 pass++;
                 var plan = BuildPlan(mode, pass);
+                // Процент цикла считаем по работе с его начала, общий счётчик продолжается
                 cycleStart = processedBytes;
                 cycleBytes = plan.Sum(step => step.WorkBytes(bytes));
                 foreach (var step in plan)
@@ -220,12 +207,15 @@ public static partial class MemoryDiagnosticService
                     stage = step.Name;
                     result.Map.CopyTo(liveMap, 0);
                     liveMap.AsSpan().Replace(Ok, Waiting);
+                    // Шаги идут по очереди, внутри шага блоки обрабатываются параллельно
                     Parallel.For(0, MapSize, parallelOptions, order =>
                     {
                         int block = step.Kind == Operation.Backward ? MapSize - 1 - order : order;
                         bool copy = step.Kind == Operation.Copy;
+                        // При копировании работу выполняет только получатель, номер пары задаёт XOR с маской
                         if (copy && (block & step.PairMask) != step.Offset) return;
                         int partner = block ^ step.PairMask;
+                        // Текущий статус блока не затирает найденную ошибку, при копировании отмечаем оба блока
                         void MarkLive(byte state)
                         {
                             if (result.Map[block] != Error) liveMap[block] = state;
@@ -236,9 +226,11 @@ public static partial class MemoryDiagnosticService
                         long first = (long)block * blockWords;
                         var data = GetBlock(block);
                         var token = parallelOptions.CancellationToken;
+                        // На шаге чётности отдельно помечаем ошибки с нечётным числом изменённых битов
                         void ErrorAt(long word, uint expected, uint actual) =>
                             OnError(block, word, expected, actual, step.Kind == Operation.Parity &&
                                 (uint.PopCount(expected ^ actual) & 1) != 0);
+                        // Подставляем ошибку в копию перед сверкой или после заполнения для следующей проверки
                         if (imitation && block == MapSize / 3 && step.Kind == Operation.CheckCopy)
                             data[7] ^= 1u << 5;
                         long traffic = RunStep(step, data, first, GetBlock(partner), block, ErrorAt, token);
@@ -246,6 +238,7 @@ public static partial class MemoryDiagnosticService
                             data[7] ^= 1u << 5;
                         lock (resultLock)
                         {
+                            // Отмечаем блок проверенным только после проверяющего шага и при отсутствии ошибки
                             if (step.VerifiesBlock && result.Map[block] == NotChecked)
                             {
                                 result.Map[block] = Ok;
@@ -259,7 +252,7 @@ public static partial class MemoryDiagnosticService
                 }
                 result.Passes = pass;
                 result.Map.CopyTo(liveMap, 0);
-                // Publish a complete frame even when a sweep fits between periodic updates.
+                // Итоговую карту отправляем отдельно, чтобы её было видно даже между обычными обновлениями
                 if (pass == 1 || stopwatch.ElapsedMilliseconds - lastCompletedFrame >= 1000 ||
                     mode is DiagnosticMode.Quick or DiagnosticMode.Full)
                 {
@@ -302,15 +295,18 @@ public static partial class MemoryDiagnosticService
     {
         for (int blockIndex = 0; blockIndex < blockAddresses.Length; blockIndex++)
             if (blockAddresses[blockIndex] != 0)
-                VirtualFree(blockAddresses[blockIndex], 0, 0x8000); // MEM_RELEASE освобождает и снимает закрепление.
+                VirtualFree(blockAddresses[blockIndex], 0, 0x8000); // MEM_RELEASE
         Array.Clear(blockAddresses);
     }
 
+    // выделяет память и возвращает адрес блока
     [LibraryImport("kernel32.dll")]
     private static partial nint VirtualAlloc(nint address, nuint size, uint allocationType, uint protection);
+    // пытается закрепить блок в ОП
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool VirtualLock(nint address, nuint size);
+    // освобождает блок и снимает закрепление
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool VirtualFree(nint address, nuint size, uint freeType);
