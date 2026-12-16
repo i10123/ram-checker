@@ -23,6 +23,7 @@ public static partial class MemoryDiagnosticService
     {
         public bool VerifiesBlock => Kind is Operation.Backward or Operation.Parity or Operation.CheckCopy or Operation.CheckInverse;
 
+        // считает, сколько байтов обработает один шаг диагностики
         public long WorkBytes(long bytes)
         {
             long selected = ((bytes / 4 + 19 - Offset) / 20) * 4;

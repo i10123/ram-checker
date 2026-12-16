@@ -46,6 +46,7 @@ public static partial class MemoryDiagnosticService
 
     public static string PatternName(int pass) => Patterns[(pass - 1) % 4];
 
+    // заполнение блока
     public static void FillBlock(Span<uint> block, long firstAddress, int pass, CancellationToken cancellationToken = default)
     {
         for (int index = 0; index < block.Length; index++)
@@ -74,7 +75,7 @@ public static partial class MemoryDiagnosticService
                 cancellationToken.ThrowIfCancellationRequested();
             }
             block[index] = ~expected;
-        }
+        }   
         return errorCount;
     }
 
@@ -165,6 +166,7 @@ public static partial class MemoryDiagnosticService
                 if (result.Errors.Count < 1000)
                     result.Errors.Add(new(address * 4, expected, actual, parity ? stage + " · Нарушение чётности" : stage, pass));
             }
+            // остановка при обнаружении ошибки
             if (stopOnFirstError)
             {
                 stopSource.Cancel();
@@ -246,7 +248,7 @@ public static partial class MemoryDiagnosticService
                             }
                             MarkLive(StepDone);
                         }
-                        Interlocked.Add(ref processedBytes, traffic);
+                        Interlocked.Add(ref processedBytes, traffic); // прибавляет объём атомарно
                         Report();
                     });
                 }

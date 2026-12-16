@@ -13,7 +13,7 @@ public record MemorySnapshot(ulong Total, ulong Available, ulong? Committed, ulo
     public double LoadPercent => Total == 0 ? 0 : Used * 100d / Total;
     public static string Format(ulong bytes) => bytes < 1073741824
         ? $"{bytes / 1048576d:0.#} МБ" : $"{bytes / 1073741824d:0.0} ГБ";
-    // Windows и другим программам оставляем не меньше 1 ГБ или 10 %
+    // допустимый объем памяти (остаток не меньше 1 ГБ или 10 %)
     public static long SafeTestBytes(MemorySnapshot snapshot)
     {
         ulong available = Math.Min(snapshot.Available, snapshot.RemainingCommit ?? snapshot.Available);
